@@ -301,18 +301,18 @@ with tab_to:
         log = rc.load_log(creds, SHEET_ID)
         if log:
             with st.expander("최근 발송 기록"):
-                st.dataframe([dict(zip(rc.LOG_HEADER, (r + [""] * 5)[:5])) for r in log],
+                st.dataframe([dict(zip(rc.LOG_HEADER, (r + [""] * 6)[:6])) for r in log],
                              hide_index=True, width="stretch")
 
 
 # ================================================================ 자동 발송 현황
-AUTO_DAY, AUTO_HOUR = 0, 9  # 월요일 09:00 (.github/workflows/weekly.yml의 cron과 같게)
 REPO = "hyeonwoo-dotcom/seminar-ir-digest"
+HOURS = list(range(24))
 
 
 @st.cache_data(ttl=600, show_spinner=False)
 def last_auto_run() -> dict | None:
-    """GitHub Actions 최근 실행(공개 저장소라 로그인 없이 조회)."""
+    """GitHub Actions 최근 실행(공개 저장소라 로그인 없이 조회). 30분마다 도는 '발송 차례 확인'이 대부분이다."""
     import requests
     try:
         r = requests.get(f"https://api.github.com/repos/{REPO}/actions/workflows/weekly.yml/runs?per_page=1", timeout=10)
@@ -322,12 +322,19 @@ def last_auto_run() -> dict | None:
         return None
 
 
+def load_schedule() -> dict:
+    if "schedule" not in st.session_state:
+        st.session_state.schedule = rc.load_schedule(creds, SHEET_ID) if SHEET_ID else dict(rc.DEFAULT_SCHEDULE)
+    return st.session_state.schedule
+
+
 def auto_status() -> None:
     now = datetime.now(KST)
-    days = (AUTO_DAY - now.weekday()) % 7
-    nxt = (now + timedelta(days=days)).replace(hour=AUTO_HOUR, minute=0, second=0, microsecond=0)
+    sched = load_schedule()
+    WDK = rc.WDK
+    nxt = rc.schedule_slot(sched, now)
     if nxt <= now:
-        nxt += timedelta(days=7)
+        nxt = rc.next_slot(sched, now)
     people = st.session_state.get("people")
     if people is None and SHEET_ID:
         try:
@@ -335,24 +342,45 @@ def auto_status() -> None:
         except Exception:
             people = []
     act = rc.active(people or [])
-    log = rc.load_log(creds, SHEET_ID, 1) if SHEET_ID else []
+    log = rc.load_log(creds, SHEET_ID, 50) if SHEET_ID else []
     sender = log[0][1] if log and len(log[0]) > 1 else ""
+    auto = next((r for r in log if len(r) > 5 and r[5] == "자동"), None)
     names = ", ".join(p["이름"] or p["이메일"] for p in act) if act else "없음 (보내는 사람 본인에게만 갑니다)"
-    WDK = "월화수목금토일"
     with st.container(border=True):
-        st.markdown(f"#### 📬 매주 **{WDK[AUTO_DAY]}요일 {AUTO_HOUR:02d}:00** 자동 발송")
+        st.markdown(f"#### 📬 매주 **{WDK[sched['day']]}요일 {sched['hour']:02d}:00** 자동 발송")
         c1, c2, c3 = st.columns(3)
         c1.markdown(f"**받는 사람 {len(act)}명**  \n{names}")
         c2.markdown(f"**다음 발송**  \n{nxt.month}/{nxt.day}({WDK[nxt.weekday()]}) {nxt:%H:%M} · 향후 "
                     f"{config_rules()['weeks']}주 일정")
+        last = f"{auto[0][5:].replace('-', '/')} · {auto[2]}명" if auto else "아직 없음"
         run = last_auto_run()
-        if run:
-            t = datetime.fromisoformat(run["created_at"].replace("Z", "+00:00")).astimezone(KST)
-            res = {"success": "✅ 성공", "failure": "❌ 실패", "cancelled": "중단"}.get(run.get("conclusion") or "",
-                                                                                "⏳ 진행 중")
-            c3.markdown(f"**지난 실행**  \n{t.month}/{t.day} {t:%H:%M} · {res} · [기록 보기]({run['html_url']})")
-        else:
-            c3.markdown("**지난 실행**  \n아직 없음")
+        if run and run.get("conclusion") == "failure":
+            last += f"  \n❌ 최근 자동 실행 오류 · [기록 보기]({run['html_url']})"
+        elif run:
+            last += f" · [실행 기록]({run['html_url'].rsplit('/runs/', 1)[0]})"
+        c3.markdown(f"**지난 자동 발송**  \n{last}")
+
+        with st.expander("⚙️ 발송 요일·시간 바꾸기"):
+            e1, e2, e3 = st.columns([1, 1, 1], vertical_alignment="bottom")
+            day = e1.selectbox("요일", list(range(7)), index=sched["day"], format_func=lambda d: WDK[d] + "요일",
+                               key="sched_day")
+            hour = e2.selectbox("시각", HOURS, index=sched["hour"], format_func=lambda h: f"{h:02d}:00",
+                                key="sched_hour")
+            changed = (day, hour) != (sched["day"], sched["hour"])
+            if e3.button("저장", type="primary", disabled=not (changed and SHEET_ID), width="stretch"):
+                rc.save_schedule(creds, SHEET_ID, day, hour)
+                st.session_state.pop("schedule", None)
+                new = rc.load_schedule(creds, SHEET_ID)
+                slot = rc.schedule_slot(new, datetime.now(KST))
+                msg = f"매주 {WDK[day]}요일 {hour:02d}:00로 바꿨습니다."
+                if datetime.now(KST) - slot < rc.CATCH_UP:
+                    msg += f" 이번 회차({slot.month}/{slot.day} {slot:%H:%M})는 이미 지난 시각이라 다음 주부터 적용됩니다."
+                st.session_state.sched_msg = msg
+                st.rerun()
+            if st.session_state.get("sched_msg"):
+                st.success(st.session_state.pop("sched_msg"))
+            st.caption("30분마다 발송 차례인지 확인하므로 실제 메일은 정한 시각 후 보통 10~40분 안에 나갑니다. "
+                       "바꾼 내용은 바로 다음 회차부터 적용되고, 받는 사람 전원에게 같이 적용됩니다.")
         st.caption("받는 사람은 '④ 받는 사람'에서 '받기'를 체크하고 저장하면 다음 발송부터 반영됩니다. "
                    "메일은 '세미나·IR' 캘린더 정리와 함께 나갑니다."
                    + (f" 보내는 계정: {sender}" if sender else ""))

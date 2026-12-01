@@ -6,6 +6,7 @@
     python run_weekly.py --no-mail        # 캘린더만
     python run_weekly.py --to-me          # 나에게만 발송(테스트)
     python run_weekly.py --today 2026-11-16
+    python run_weekly.py --scheduled      # 앱에서 정한 요일·시각이 됐을 때만 발송(GitHub 예약 실행이 30분마다 부름)
 
 실행 기록: logs/run_YYYYMMDD.log
 발송·등록에는 구글 로그인이 필요하다. GitHub Actions(.github/workflows/weekly.yml)는 저장소 Secrets의 토큰을,
@@ -67,7 +68,16 @@ def main() -> int:
     ap.add_argument("--no-mail", action="store_true")
     ap.add_argument("--no-calendar", action="store_true")
     ap.add_argument("--to-me", action="store_true", help="받는 사람 대신 나에게만 발송(테스트)")
+    ap.add_argument("--scheduled", action="store_true", help="앱 '자동 발송' 설정 시각이 됐을 때만 실행")
     a = ap.parse_args()
+
+    if a.scheduled:
+        creds, sid = require_creds(), sheet_id()
+        sched = rc.load_schedule(creds, sid) if sid else dict(rc.DEFAULT_SCHEDULE)
+        ok_, why = rc.due(sched, datetime.now(KST), rc.last_auto_send(creds, sid) if sid else None)
+        print(f"자동 발송 설정: 매주 {rc.WDK[sched['day']]}요일 {sched['hour']:02d}:00 → {why}")
+        if not ok_:
+            return 0
 
     today = datetime.strptime(a.today, "%Y-%m-%d").replace(tzinfo=KST) if a.today else datetime.now(KST)
     stamp = f"{today:%Y%m%d}"
@@ -119,7 +129,10 @@ def main() -> int:
                 subject = "[테스트] " + subject
             send_mail(creds, build_message(me, to, html, to_ics(kept), subject, f"세미나IR_{stamp}.ics"))
             if sid and not a.to_me:
-                rc.log_send(creds, sid, me, to, subject)
+                logged = rc.log_send(creds, sid, me, to, subject, "자동" if a.scheduled else "수동 실행")
+                if a.scheduled and not logged:  # 기록이 없으면 다음 확인 때 또 보낼 수 있으니 오류로 알린다
+                    log("  [오류] 발송기록 시트에 쓰지 못했습니다. 중복 발송될 수 있으니 시트 권한을 확인하세요")
+                    ok = False
             log(f"메일 발송: {len(to)}명 / {subject}")
     except Exception:
         ok = False

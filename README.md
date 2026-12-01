@@ -20,11 +20,11 @@
 | `notify.py` | 로그인한 Gmail 계정으로 메일 발송(.ics 첨부), '세미나·IR' 캘린더 찾기/생성·등록(같은 키로 중복 방지, 이번 수집에 없는 앞으로의 일정은 삭제) |
 | `.streamlit/secrets.toml.example` | Streamlit Secrets 템플릿 (`[oauth]`, `[app]`) |
 | `run_weekly.py` | 주간 실행: 수집 → 캘린더 등록 → 메일 발송, `logs/run_*.log` 기록 |
-| `.github/workflows/weekly.yml` | **매주 월 09:00 자동 발송**(GitHub Actions). 저장소 Secrets의 구글 토큰으로 `run_weekly.py` 실행 |
+| `.github/workflows/weekly.yml` | **자동 발송**(GitHub Actions). 30분마다 앱에서 정한 요일·시각이 됐는지 확인하고, 차례면 저장소 Secrets의 구글 토큰으로 `run_weekly.py --scheduled` 실행 |
 | `out/` | 실행 결과 (`events_*.json`, `report_*.json`, `mail_*.html`) |
 
 ## 주간 운영
-**자동:** 매주 월요일 09:00(KST)에 GitHub Actions가 향후 **2주** 일정을 수집 → '세미나·IR' 캘린더 정리 → 받는 사람에게 메일 발송. 아래 앱은 확인·수동 발송·기준 수정용.
+**자동:** 매주 정해진 요일·시각(기본 월요일 09:00 KST, 앱 '⑤ 보내기 → ⚙️ 발송 요일·시간 바꾸기'에서 변경)에 GitHub Actions가 향후 **2주** 일정을 수집 → '세미나·IR' 캘린더 정리 → 받는 사람에게 메일 발송. 아래 앱은 확인·수동 발송·기준 수정용.
 
 앱 주소: https://seminar-ir-digest.streamlit.app/ (@dcamp.kr 구글 계정으로 로그인)
 
@@ -65,10 +65,12 @@ python run_weekly.py --no-calendar  # 메일만
 ## 자동 발송 설정 (GitHub Actions)
 1. 앱 '① 수집 기준' 맨 아래 **🔑 자동 발송 담당자 바꾸기(관리자용)**에서 내 토큰(`GOOGLE_REFRESH_TOKEN`) 확인.
 2. GitHub 저장소 → Settings → Secrets and variables → Actions에 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`(Streamlit Secrets `[oauth]`와 같은 값), `GOOGLE_REFRESH_TOKEN` 등록.
-3. Actions → '주간 세미나·IR 메일' → Run workflow: `나에게만(테스트)` / `받는 사람 전체` / `발송 없이 확인`.
+3. Actions → '주간 세미나·IR 메일' → Run workflow: `나에게만(테스트)` / `받는 사람 전체` / `발송 없이 확인` (직접 실행은 요일·시각과 상관없이 바로 실행).
+- **요일·시각**은 앱에서 바꾸면 구글 시트 '자동 발송' 탭에 저장된다. 워크플로는 30분마다(매시 11분·41분) 깨어나 '정한 시각이 지났고, 그 뒤 12시간 안이며, 아직 자동 발송 기록이 없을 때'만 보낸다. 그래서 실제 발송은 정한 시각 뒤 보통 10~40분 안. 고정 cron 한 번(월 00:00 UTC)은 GitHub 혼잡으로 6시간 늦은 적이 있어 이렇게 바꿨다.
+- 중복 발송은 발송기록 탭의 '방식=자동' 줄로 막는다. 기록을 못 쓰면 그 실행을 오류로 표시한다.
 - 메일은 토큰 주인의 Gmail로 나간다. **담당자가 바뀌면** 새 담당자가 앱에서 자기 토큰을 꺼내 `GOOGLE_REFRESH_TOKEN`을 교체.
 - 실패하면 GitHub이 저장소 관리자에게 메일로 알린다. Actions 탭의 실행 기록에서 `[오류]`·`[실패]`·`[중단]` 줄 확인.
-- GitHub은 저장소에 60일간 커밋이 없으면 정기 실행을 멈추는데, 워크플로의 `keepalive` job이 매주 '사용' 상태를 다시 표시해 이를 막는다. 그래도 멈춰 있으면 Actions 탭에서 'Enable workflow'를 누른다.
+- GitHub은 저장소에 60일간 커밋이 없으면 정기 실행을 멈추는데, 워크플로의 `keepalive` job이 실행 때마다 '사용' 상태를 다시 표시해 이를 막는다. 그래도 멈춰 있으면 Actions 탭에서 'Enable workflow'를 누른다.
 - 저장소가 공개라 실행 기록도 공개된다. 로그에는 건수·사이트명만 남고 이메일 주소는 남지 않는다.
 
 ## 운영 메모
@@ -101,3 +103,4 @@ python run_weekly.py --no-calendar  # 메일만
 - 2026-11-23: GitHub Secrets 등록·테스트 발송 성공(27건). 해외 서버에서 KIND·한국IR협의회 접속이 막혀 오류 사이트 일정은 캘린더에서 지우지 않게 함. 개인투자자 대상 행사 제외 키워드 7개 추가(ClubQ, 주식 모임, 독서모임, 북콘서트, 실전투자, 장기투자, 위대한 투자자) → 24건.
 - 2026-11-23: '⑤ 보내기' 맨 위를 자동 발송 현황(요일·시간, 받는 사람 명단, 다음 발송, 지난 실행 결과)으로 변경. 토큰 설정 안내는 '수집 기준' 맨 아래 관리자용으로 이동.
 - 2026-11-24: 메일에서 신청 마감 3일 이내 행사에 빨간 '마감 D-n' 표시. 워크플로에 60일 자동 정지 방지(keepalive) job 추가.
+- 2026-12-01: 자동 발송 요일·시각을 앱('⑤ 보내기 → ⚙️ 발송 요일·시간 바꾸기')에서 바꿀 수 있게 함(시트 '자동 발송' 탭). 11/30 정기 실행이 GitHub 혼잡으로 6시간 늦게(15:01) 돌아, 고정 cron 대신 30분마다 발송 차례를 확인하는 방식으로 변경. 발송기록에 '방식'(자동·앱·수동 실행) 칸 추가, 기록 시각을 한국 시간으로 통일.
