@@ -367,7 +367,7 @@ def auto_status() -> None:
             hour = e2.selectbox("시각", HOURS, index=sched["hour"], format_func=lambda h: f"{h:02d}:00",
                                 key="sched_hour")
             changed = (day, hour) != (sched["day"], sched["hour"])
-            if e3.button("저장", type="primary", disabled=not (changed and SHEET_ID), width="stretch"):
+            if e3.button("저장", type="primary", disabled=not (changed and SHEET_ID), width="stretch", key="sched_save"):
                 rc.save_schedule(creds, SHEET_ID, day, hour)
                 st.session_state.pop("schedule", None)
                 new = rc.load_schedule(creds, SHEET_ID)
