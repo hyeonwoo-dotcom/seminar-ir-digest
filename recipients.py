@@ -182,7 +182,7 @@ def next_slot(sched: dict, now: datetime) -> datetime:
 
 
 def due(sched: dict, now: datetime, last_auto: datetime | None) -> tuple[bool, str]:
-    """지금 자동 발송할 차례인가. GitHub 예약 실행은 수십 분~몇 시간 늦을 수 있어 30분마다 확인하고,
+    """지금 자동 발송할 차례인가. GitHub 예약 실행은 수십 분~몇 시간 늦을 수 있어 매시간 확인하고,
     '정해진 시각이 지났는데 그 뒤로 자동 발송이 없으면' 보낸다(12시간 넘게 밀리면 그 회차는 건너뜀).
     발송 시각이 지난 뒤에 설정을 바꾼 경우엔 그 회차를 보내지 않는다(바꾸자마자 메일이 나가는 것 방지)."""
     slot = schedule_slot(sched, now)

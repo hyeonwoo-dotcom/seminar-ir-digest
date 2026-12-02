@@ -312,7 +312,7 @@ HOURS = list(range(24))
 
 @st.cache_data(ttl=600, show_spinner=False)
 def last_auto_run() -> dict | None:
-    """GitHub Actions 최근 실행(공개 저장소라 로그인 없이 조회). 30분마다 도는 '발송 차례 확인'이 대부분이다."""
+    """GitHub Actions 최근 실행(공개 저장소라 로그인 없이 조회). 매시간 도는 '발송 차례 확인'이 대부분이다."""
     import requests
     try:
         r = requests.get(f"https://api.github.com/repos/{REPO}/actions/workflows/weekly.yml/runs?per_page=1", timeout=10)
@@ -379,7 +379,7 @@ def auto_status() -> None:
                 st.rerun()
             if st.session_state.get("sched_msg"):
                 st.success(st.session_state.pop("sched_msg"))
-            st.caption("30분마다 발송 차례인지 확인하므로 실제 메일은 정한 시각 후 보통 10~40분 안에 나갑니다. "
+            st.caption("매시간 발송 차례인지 확인하므로 실제 메일은 정한 시각 후 보통 20분~1시간 안에 나갑니다. "
                        "바꾼 내용은 바로 다음 회차부터 적용되고, 받는 사람 전원에게 같이 적용됩니다.")
         st.caption("받는 사람은 '④ 받는 사람'에서 '받기'를 체크하고 저장하면 다음 발송부터 반영됩니다. "
                    "메일은 '세미나·IR' 캘린더 정리와 함께 나갑니다."

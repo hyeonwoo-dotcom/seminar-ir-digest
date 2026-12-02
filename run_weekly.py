@@ -6,7 +6,7 @@
     python run_weekly.py --no-mail        # 캘린더만
     python run_weekly.py --to-me          # 나에게만 발송(테스트)
     python run_weekly.py --today 2026-11-16
-    python run_weekly.py --scheduled      # 앱에서 정한 요일·시각이 됐을 때만 발송(GitHub 예약 실행이 30분마다 부름)
+    python run_weekly.py --scheduled      # 앱에서 정한 요일·시각이 됐을 때만 발송(GitHub 예약 실행이 매시간 부름)
 
 실행 기록: logs/run_YYYYMMDD.log
 발송·등록에는 구글 로그인이 필요하다. GitHub Actions(.github/workflows/weekly.yml)는 저장소 Secrets의 토큰을,
