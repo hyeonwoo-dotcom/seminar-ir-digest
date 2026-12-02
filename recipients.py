@@ -131,12 +131,13 @@ def last_auto_send(creds, sheet_id: str) -> datetime | None:
 # ---------------------------------------------------------------- 자동 발송 요일·시각('자동 발송' 탭)
 SCHED_TAB = "자동 발송"
 WDK = "월화수목금토일"
-DEFAULT_SCHEDULE = {"day": 0, "hour": 9, "saved": None}  # 월요일 09:00
+SEND_HOUR = 9  # 발송 시각은 09:00 고정(GitHub가 매일 09:00에 한 번 확인). 앱에서는 요일만 고른다
+DEFAULT_SCHEDULE = {"day": 0, "hour": SEND_HOUR, "saved": None}  # 월요일 09:00
 CATCH_UP = timedelta(hours=12)  # 발송 시각 후 이 시간 안에만 보낸다(GitHub 지연 대비, 실제로 6시간 지연된 적 있음)
 
 
 def load_schedule(creds, sheet_id: str) -> dict:
-    """앱에서 정한 자동 발송 요일(0=월)·시각(0~23시). 탭이 없으면 월요일 09:00."""
+    """앱에서 정한 자동 발송 요일(0=월). 시각은 09:00 고정. 탭이 없으면 월요일."""
     out = dict(DEFAULT_SCHEDULE)
     try:
         rows = _svc(creds).values().get(spreadsheetId=sheet_id, range=f"{SCHED_TAB}!A2:B").execute().get("values", [])
@@ -149,8 +150,6 @@ def load_schedule(creds, sheet_id: str) -> dict:
         try:
             if k == "요일" and v[:1] in WDK:
                 out["day"] = WDK.index(v[:1])
-            elif k == "시각":
-                out["hour"] = max(0, min(23, int(v.split(":")[0])))
             elif k == "저장 시각":
                 out["saved"] = datetime.strptime(v, "%Y-%m-%d %H:%M").replace(tzinfo=KST)
         except ValueError:
@@ -158,12 +157,12 @@ def load_schedule(creds, sheet_id: str) -> dict:
     return out
 
 
-def save_schedule(creds, sheet_id: str, day: int, hour: int) -> None:
+def save_schedule(creds, sheet_id: str, day: int) -> None:
     s = _svc(creds)
     if SCHED_TAB not in _tabs(creds, sheet_id):
         s.batchUpdate(spreadsheetId=sheet_id,
                       body={"requests": [{"addSheet": {"properties": {"title": SCHED_TAB}}}]}).execute()
-    rows = [["항목", "값"], ["요일", WDK[day]], ["시각", f"{hour:02d}:00"],
+    rows = [["항목", "값"], ["요일", WDK[day]], ["시각", f"{SEND_HOUR:02d}:00 (고정)"],
             ["저장 시각", datetime.now(KST).strftime("%Y-%m-%d %H:%M")]]
     s.values().clear(spreadsheetId=sheet_id, range=f"{SCHED_TAB}!A:B").execute()
     s.values().update(spreadsheetId=sheet_id, range=f"{SCHED_TAB}!A1", valueInputOption="RAW",
@@ -182,7 +181,7 @@ def next_slot(sched: dict, now: datetime) -> datetime:
 
 
 def due(sched: dict, now: datetime, last_auto: datetime | None) -> tuple[bool, str]:
-    """지금 자동 발송할 차례인가. GitHub 예약 실행은 수십 분~몇 시간 늦을 수 있어 매시간 확인하고,
+    """지금 자동 발송할 차례인가. GitHub 예약 실행은 수십 분~몇 시간 늦을 수 있어 매일 09시·12시 두 번 확인하고,
     '정해진 시각이 지났는데 그 뒤로 자동 발송이 없으면' 보낸다(12시간 넘게 밀리면 그 회차는 건너뜀).
     발송 시각이 지난 뒤에 설정을 바꾼 경우엔 그 회차를 보내지 않는다(바꾸자마자 메일이 나가는 것 방지)."""
     slot = schedule_slot(sched, now)

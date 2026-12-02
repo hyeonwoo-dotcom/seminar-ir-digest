@@ -307,12 +307,11 @@ with tab_to:
 
 # ================================================================ 자동 발송 현황
 REPO = "hyeonwoo-dotcom/seminar-ir-digest"
-HOURS = list(range(24))
 
 
 @st.cache_data(ttl=600, show_spinner=False)
 def last_auto_run() -> dict | None:
-    """GitHub Actions 최근 실행(공개 저장소라 로그인 없이 조회). 매시간 도는 '발송 차례 확인'이 대부분이다."""
+    """GitHub Actions 최근 실행(공개 저장소라 로그인 없이 조회). 매일 도는 '발송 차례 확인'이 대부분이다."""
     import requests
     try:
         r = requests.get(f"https://api.github.com/repos/{REPO}/actions/workflows/weekly.yml/runs?per_page=1", timeout=10)
@@ -360,27 +359,25 @@ def auto_status() -> None:
             last += f" · [실행 기록]({run['html_url'].rsplit('/runs/', 1)[0]})"
         c3.markdown(f"**지난 자동 발송**  \n{last}")
 
-        with st.expander("⚙️ 발송 요일·시간 바꾸기"):
-            e1, e2, e3 = st.columns([1, 1, 1], vertical_alignment="bottom")
-            day = e1.selectbox("요일", list(range(7)), index=sched["day"], format_func=lambda d: WDK[d] + "요일",
-                               key="sched_day")
-            hour = e2.selectbox("시각", HOURS, index=sched["hour"], format_func=lambda h: f"{h:02d}:00",
-                                key="sched_hour")
-            changed = (day, hour) != (sched["day"], sched["hour"])
+        with st.expander("⚙️ 발송 요일 바꾸기"):
+            e1, e3 = st.columns([2, 1], vertical_alignment="bottom")
+            day = e1.selectbox("요일 (시각은 09:00 고정)", list(range(7)), index=sched["day"],
+                               format_func=lambda d: WDK[d] + "요일", key="sched_day")
+            changed = day != sched["day"]
             if e3.button("저장", type="primary", disabled=not (changed and SHEET_ID), width="stretch", key="sched_save"):
-                rc.save_schedule(creds, SHEET_ID, day, hour)
+                rc.save_schedule(creds, SHEET_ID, day)
                 st.session_state.pop("schedule", None)
                 new = rc.load_schedule(creds, SHEET_ID)
                 slot = rc.schedule_slot(new, datetime.now(KST))
-                msg = f"매주 {WDK[day]}요일 {hour:02d}:00로 바꿨습니다."
+                msg = f"매주 {WDK[day]}요일 {rc.SEND_HOUR:02d}:00로 바꿨습니다."
                 if datetime.now(KST) - slot < rc.CATCH_UP:
                     msg += f" 이번 회차({slot.month}/{slot.day} {slot:%H:%M})는 이미 지난 시각이라 다음 주부터 적용됩니다."
                 st.session_state.sched_msg = msg
                 st.rerun()
             if st.session_state.get("sched_msg"):
                 st.success(st.session_state.pop("sched_msg"))
-            st.caption("매시간 발송 차례인지 확인하므로 실제 메일은 정한 시각 후 보통 20분~1시간 안에 나갑니다. "
-                       "바꾼 내용은 바로 다음 회차부터 적용되고, 받는 사람 전원에게 같이 적용됩니다.")
+            st.caption("매일 09:00에 그날이 발송 요일인지 확인해 보냅니다(GitHub 사정으로 조금 늦을 수 있음). "
+                       "바꾼 내용은 다음 회차부터 적용되고, 받는 사람 전원에게 같이 적용됩니다.")
         st.caption("받는 사람은 '④ 받는 사람'에서 '받기'를 체크하고 저장하면 다음 발송부터 반영됩니다. "
                    "메일은 '세미나·IR' 캘린더 정리와 함께 나갑니다."
                    + (f" 보내는 계정: {sender}" if sender else ""))
