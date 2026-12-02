@@ -213,7 +213,7 @@
     },
     {
       "name": "KIND 기업설명회(IR) 일정",
-      "url": "https://kind.krx.co.kr",
+      "url": "https://kind.krx.co.kr/corpgeneral/irschedule.do?method=searchIRScheduleMain",
       "category": "IR·공시",
       "status": "후보",
       "method": "확인 필요",
@@ -226,7 +226,7 @@
     },
     {
       "name": "한국벤처캐피탈협회",
-      "url": "https://www.kvca.or.kr",
+      "url": "https://www.kvca.or.kr/Program/board/list.html?a_gb=board&a_cd=5&a_item=0&sm=3_1",
       "category": "VC·투자 유관기관",
       "status": "후보",
       "method": "확인 필요",
@@ -238,7 +238,7 @@
     },
     {
       "name": "한국벤처투자",
-      "url": "https://www.kvic.or.kr",
+      "url": "https://www.kvic.or.kr/notice/kvic-notice/other-notice",
       "category": "VC·투자 유관기관",
       "status": "후보",
       "method": "확인 필요",
@@ -250,7 +250,7 @@
     },
     {
       "name": "넥스트라운드(KDB)",
-      "url": "https://www.nextround.kr",
+      "url": "https://www.nextround.kr/nextround",
       "category": "VC·투자 유관기관",
       "status": "후보",
       "method": "확인 필요",
@@ -277,7 +277,7 @@
     },
     {
       "name": "스타트업얼라이언스",
-      "url": "https://startupall.kr",
+      "url": "https://startupall.kr/programs/info",
       "category": "창업지원기관",
       "status": "후보",
       "method": "확인 필요",

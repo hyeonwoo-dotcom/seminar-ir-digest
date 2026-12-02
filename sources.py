@@ -557,6 +557,29 @@ COLLECTORS = {
 }
 
 
+# 사이트별로 실제 행사 목록을 읽는 게시판 주소. 앱 표에 메인 주소(도메인만)를 넣어도 이 주소로 바꿔 보여 준다.
+BOARD = {
+    "dcamp.kr": "https://dcamp.kr/program/investment",
+    "event-us.kr": "https://event-us.kr/search",
+    "kind.krx.co.kr": "https://kind.krx.co.kr/corpgeneral/irschedule.do?method=searchIRScheduleMain",
+    "kvca.or.kr": "https://www.kvca.or.kr/Program/board/list.html?a_gb=board&a_cd=5&a_item=0&sm=3_1",
+    "kvic.or.kr": "https://www.kvic.or.kr/notice/kvic-notice/other-notice",
+    "nextround.kr": "https://www.nextround.kr/nextround",
+    "onoffmix.com": "https://onoffmix.com/event",
+    "startupall.kr": "https://startupall.kr/programs/info",
+    "kcmi.re.kr": "https://www.kcmi.re.kr/seminar/seminar_list",
+}
+
+
+def board_url(url: str) -> str:
+    """메인 주소(경로 없음)면 그 사이트의 행사 게시판 주소로 바꾼다. 경로가 있는 주소는 그대로 둔다."""
+    m = re.match(r"^(?:https?://)?([^/?#]+)/?$", (url or "").strip())
+    if not m:
+        return url
+    host = m.group(1).lower()
+    return next((b for dom, b in BOARD.items() if host == dom or host.endswith("." + dom)), url)
+
+
 def collector_for(url: str):
     for dom, c in COLLECTORS.items():
         if dom in url:

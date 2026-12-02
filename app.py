@@ -17,7 +17,7 @@ import recipients as rc
 from calendar_ics import to_ics
 from notify import build_message, send_mail, subject_for, sync_calendar
 from render import render_mail
-from sources import KST
+from sources import KST, board_url
 
 ROOT = Path(__file__).parent
 SETTINGS = ROOT / "settings.json"  # 로컬 실행 때만 쓰는 값(수신자 시트 ID 등)
@@ -162,7 +162,10 @@ def current_sites() -> list[dict]:
     """수집할 사이트: 시트 '수집 사이트' 탭 → 없으면 config.json 기본값."""
     if "sites" not in st.session_state:
         saved = rc.load_sites(creds, SHEET_ID) if SHEET_ID else None
-        st.session_state.sites = saved or config_sites()
+        sites = saved or config_sites()
+        for s in sites:  # 메인 주소로 적힌 사이트는 실제로 읽는 게시판 주소로 보여 준다
+            s["url"] = board_url(s["url"])
+        st.session_state.sites = sites
     return st.session_state.sites
 
 

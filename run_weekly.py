@@ -56,7 +56,9 @@ def sheet_sites() -> list[dict] | None:
     try:
         from google_auth import load_creds
         creds = load_creds()
-        return rc.load_sites(creds, sheet_id()) if creds and sheet_id() else None
+        sites = rc.load_sites(creds, sheet_id()) if creds and sheet_id() else None
+        from sources import board_url
+        return [{**s, "url": board_url(s["url"])} for s in sites] if sites else None
     except Exception:
         return None
 
