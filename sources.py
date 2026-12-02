@@ -135,13 +135,35 @@ def parse_flex(s: str, ref: datetime | None = None):
 
 
 # ---------------------------------------------------------------- 온오프믹스
+def _onoffmix_page(kw, p, tries=6):
+    """온오프믹스는 같은 주소에도 '검색된 이벤트가 없습니다' 빈 페이지를 무작위로(절반 가까이) 돌려준다.
+    빈 결과면 잠깐 쉬었다가 다시 요청하고, 여러 번 모두 비어야 정말 없는 것으로 본다."""
+    import time
+    url = f"https://onoffmix.com/event/main?s={quote(kw)}&page={p}"
+    err = None
+    for i in range(tries):
+        try:
+            arts = BeautifulSoup(_get(url), "html.parser").select("article.event_area")
+            if arts:
+                return arts
+            err = None
+        except requests.RequestException as e:  # 연속 요청 중 서버가 연결을 끊기도 한다
+            err = e
+        time.sleep(0.5 + i * 0.5)
+    if err:
+        raise err
+    return []
+
+
 def onoffmix(site, keywords, pages=2):
-    out, seen = [], set()
+    out, seen, fails = [], set(), []
     for kw in keywords:
         for p in range(1, pages + 1):
-            url = f"https://onoffmix.com/event/main?s={quote(kw)}&page={p}"
-            soup = BeautifulSoup(_get(url), "html.parser")
-            arts = soup.select("article.event_area")
+            try:
+                arts = _onoffmix_page(kw, p)
+            except requests.RequestException:
+                fails.append(kw)  # 이 검색어만 건너뛰고 나머지 결과는 살린다
+                break
             if not arts:
                 break
             for a in arts:
@@ -163,6 +185,8 @@ def onoffmix(site, keywords, pages=2):
                 out.append(Event(site["name"], html.unescape(title), href, start, has_time=has_time,
                                  place=place, online="온라인" in place, price=price,
                                  summary=cat, tags=tags))
+    if fails and not out:
+        raise RuntimeError(f"온오프믹스 접속 실패(검색어 {len(fails)}개 모두)")
     return out
 
 
