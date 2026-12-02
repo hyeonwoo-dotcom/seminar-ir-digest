@@ -99,6 +99,8 @@ def main() -> int:
         kept, report = run(today, rules=sheet_rules(), sites=sheet_sites())
         errs = [r for r in report if r["error"] and "수동 확인" not in r["error"]]
         log(f"수집 완료: {len(kept)}건 / 사이트 오류 {len(errs)}곳")
+        log("  사이트별(가져옴→통과): " + ", ".join(f"{r['site']} {r.get('collected', 0)}→{r.get('kept', 0)}"
+                                              for r in report if not r["error"]))
         for r in errs:
             log(f"  [오류] {r['site']}: {r['error']}")
         if not kept:
