@@ -226,6 +226,16 @@ def included_events() -> list[dict]:
     return [e for e in b.get("events", []) if inc.get(e["key"], True)]
 
 
+# 시트를 한 번 읽어 본다. 권한이 없는 계정이어도 앱의 다른 탭은 그대로 보여야 한다.
+SHEET_ERR = None
+if SHEET_ID and "people" not in st.session_state:
+    try:
+        st.session_state.people = rc.load(creds, SHEET_ID)
+    except Exception as e:
+        SHEET_ERR = e
+        st.warning("이 계정은 팀 구글 시트를 열 권한이 없어 받는 사람·수집 기준 저장·자동 발송 설정을 쓸 수 없습니다. "
+                   f"시트 주인에게 **편집자**로 공유를 요청하세요. ([시트 열기]({rc.sheet_url(SHEET_ID)}))")
+
 # ================================================================ 받는 사람
 with tab_to:
     if not SHEET_ID:
@@ -256,14 +266,10 @@ with tab_to:
             st.session_state.sheet_id = sid
             save_local_settings(recipients_sheet_id=sid)
             st.rerun()
+    elif SHEET_ERR is not None:
+        st.error("받는 사람 시트를 읽지 못했습니다. 시트가 이 계정에 '편집자'로 공유돼 있는지 확인해 주세요. "
+                 f"([시트 열기]({rc.sheet_url(SHEET_ID)}))\n\n{SHEET_ERR}")
     else:
-        if "people" not in st.session_state:
-            try:
-                st.session_state.people = rc.load(creds, SHEET_ID)
-            except Exception as e:
-                st.error("받는 사람 시트를 읽지 못했습니다. 시트가 나에게 공유돼 있는지 확인해 주세요. "
-                         f"([시트 열기]({rc.sheet_url(SHEET_ID)}))\n\n{e}")
-                st.stop()
         if not (secret("app", "recipients_sheet_id")
                 or json.loads((ROOT / "config.json").read_text(encoding="utf-8")).get("recipients_sheet_id")):
             st.warning("⚠️ 이 시트는 **이번 접속에서만 기억됩니다.** 앱이 재시작되면(업데이트·한동안 미사용) 다시 연결해야 합니다. "
